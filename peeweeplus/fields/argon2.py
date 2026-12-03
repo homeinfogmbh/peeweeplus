@@ -18,6 +18,14 @@ __all__ = ["Argon2Field"]
 
 LOGGER = getLogger("Argon2Field")
 
+# Fixed parameters (argon2-cffi's defaults before 21.2.0): the hash columns
+# are sized for them (77 chars). With the library's current defaults, a newer
+# argon2-cffi would rehash every password on login into a longer hash that
+# does not fit the column.
+DEFAULT_HASHER = PasswordHasher(
+    time_cost=2, memory_cost=102400, parallelism=8, hash_len=16, salt_len=16
+)
+
 
 @cache
 def get_column_size(model: Type[Model], name: str) -> Optional[int]:
@@ -91,7 +99,7 @@ class Argon2Field(PasswordField):
 
     def __init__(
         self,
-        hasher: PasswordHasher = PasswordHasher(),
+        hasher: PasswordHasher = DEFAULT_HASHER,
         min_pw_len: int = 8,
         default: type = None,
         **kwargs,
