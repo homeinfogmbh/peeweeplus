@@ -29,24 +29,28 @@ CLEANER = Cleaner(allow_tags=ALLOWED_TAGS, remove_unknown_tags=False)
 
 
 def get_html_strings(element: Element) -> Iterator[str]:
-    """Yields HTML-text from an element."""
+    """Yields HTML-text from the <div> returned by Cleaner.clean_html().
 
-    try:
-        first, *children = element.getchildren()
-    except ValueError:
-        yield tostring(element).decode()
-        return
+    Older libxml2 versions wrap loose text in <p>…</p> inside that <div>,
+    newer ones put it directly into the <div>. Both wrappers are dropped.
+    """
 
-    # Remove <p>…</p> wrapper created by Cleaner.clean_html().
-    if not children and first.tag == "p":
-        if first.text:
-            yield first.text
+    container = element
+    children = element.getchildren()
 
-        for child in first.iterchildren():
-            yield tostring(child).decode()
-    else:
-        for child in element.iterchildren():
-            yield tostring(child).decode()
+    if (
+        not (element.text or "").strip()
+        and len(children) == 1
+        and children[0].tag == "p"
+        and not (children[0].tail or "").strip()
+    ):
+        container = children[0]
+
+    if container.text:
+        yield container.text
+
+    for child in container.iterchildren():
+        yield tostring(child).decode()  # Includes the child's tail text.
 
 
 @lru_cache(maxsize=None)
